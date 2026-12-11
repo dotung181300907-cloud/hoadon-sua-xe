@@ -20,16 +20,28 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Prepare Fixed Signing Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > app/hoadonxe-keystore.p12
+            ALIAS=$(keytool -list -keystore app/hoadonxe-keystore.p12 -storetype PKCS12 -storepass hoadonxe2026 | grep PrivateKeyEntry | cut -d',' -f1 | head -n1)
+            if [ -n "$ALIAS" ] && [ "$ALIAS" != "hoadonxe" ]; then
+              keytool -changealias -keystore app/hoadonxe-keystore.p12 -storetype PKCS12 -storepass hoadonxe2026 -alias "$ALIAS" -destalias hoadonxe
+            fi
+          fi
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Build Signed APK
+        run: gradle assembleRelease
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: HoaDonSuaXe-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/release/app-release.apk
